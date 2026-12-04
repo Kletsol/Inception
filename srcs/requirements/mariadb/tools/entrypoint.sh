@@ -122,7 +122,7 @@ fi
 
 # Run MariaDB as the main container process
 if [ "$#" -eq 0 ]; then
-    set -- mariadbd
+    set -- mariadbd --user=mysql
 fi
 
 exec "$@"

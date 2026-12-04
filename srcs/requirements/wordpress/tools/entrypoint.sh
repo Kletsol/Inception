@@ -1,6 +1,6 @@
-#!/bin/bash
+#!/bin/sh
 
-set -e
+set -eu
 
 WP_PATH="/var/www/html"
 
@@ -13,14 +13,14 @@ echo "Setting up Wordpress..."
 
 if [ ! -f "$WP_PATH/wp-config.php" ]; then
     echo "Downloading WordPress..."
-    wget -q https://wordpress.org/latest.tar.gz -O /tmp/wordpress.tar.gz
+    curl -fsSL https://wordpress.org/latest.tar.gz -o /tmp/wordpress.tar.gz
     tar -xzf /tmp/wordpress.tar.gz -C /tmp
     rm /tmp/wordpress.tar.gz
 
-    cp -rn  /tmp/wordpress/* "$wp_path" || true
+    cp -rn  /tmp/wordpress/* "$WP_PATH"
     rm -rf /tmp/wordpress
 
-    WP_SALTS=$(wget -q0- https://api.wordpress.org/secret-key/1.1/salt/)
+    WP_SALTS=$(curl -fsSL https://api.wordpress.org/secret-key/1.1/salt/)
 
     cat > "$WP_PATH/wp-config.php" << EOF
 <?php

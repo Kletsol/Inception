@@ -66,7 +66,9 @@ Files structure:
 inception  
 ├── secrets  
 │   ├── db_password.txt  
-│   └── db_root_password.txt  
+│   ├── db_root_password.txt  
+│   ├── wp_admin_password.txt  
+│   └── wp_user_password.txt  
 ├── srcs  
 │   ├── requirements  
 │   │   ├── mariadb  
@@ -170,7 +172,9 @@ Ma structure de fichiers est la suivante :
 inception
 ├── secrets
 │   ├── db_password.txt
-│   └── db_root_password.txt
+│   ├── db_root_password.txt
+│   ├── wp_admin_password.txt
+│   └── wp_user_password.txt
 ├── srcs
 │   ├── requirements
 │   │   ├── mariadb
@@ -199,7 +203,7 @@ inception
 └── USER_DOC.md
 '
 
-J'ai deja cree ma machine virtuelle, sous debian.
+J'ai deja cree ma machine virtuelle, sous Debian bookworm, avec interface graphique (XFCE) et reliee a un VScode sur l'ordinateur hote en connexion ssh.
 
 J'ai egalement ecrit les fichiers concernant nginx :
 Dockerfile :
@@ -289,8 +293,6 @@ fi
 nginx -t
 exec nginx -g "daemon off;"
 '
-
-Nginx semble fonctionnel (Je peux ouvrir https://login.42.fr:8443 dans un navigateur).
 
 Et les fichiers concernant MariaDB :
 Dockerfile :
@@ -441,7 +443,7 @@ fi
 
 # Run MariaDB as the main container process
 if [ "$#" -eq 0 ]; then
-    set -- mariadbd
+    set -- mariadbd --user=mysql
 fi
 
 exec "$@"
@@ -466,9 +468,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   tar \
   && rm -rf /var/lib/apt/lists/*
 
-RUN mkdir -p /var/www/html \
-  /run/php
+RUN curl -O https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar
+RUN chmod +x wp-cli.phar && mv wp-cli.phar /usr/local/bin/wp
 
+RUN mkdir -p /var/www/html /run/php
+
+COPY conf/www.conf /etc/php/8.2/fpm/pool.d/www.conf
 COPY tools/entrypoint.sh /usr/local/bin/entrypoint.sh
 
 RUN chmod +x /usr/local/bin/entrypoint.sh
@@ -495,9 +500,9 @@ pm.max_spare_servers = 3
 '
 entrypoint.sh :
 '
-#!/bin/bash
+#!/bin/sh
 
-set -e
+set -eu
 
 WP_PATH="/var/www/html"
 
@@ -508,16 +513,16 @@ fi
 
 echo "Setting up Wordpress..."
 
-if [ ! -f "$WP_PATH/wp_config.php" ]; then
+if [ ! -f "$WP_PATH/wp-config.php" ]; then
     echo "Downloading WordPress..."
-    wget -q https://wordpress.org/latest.tar.gz -O /tmp/wordpress.tar.gz
+    curl -fsSL https://wordpress.org/latest.tar.gz -o /tmp/wordpress.tar.gz
     tar -xzf /tmp/wordpress.tar.gz -C /tmp
     rm /tmp/wordpress.tar.gz
 
-    cp -rn  /tmp/wordpress/* "$wp_path" || true
+    cp -rn  /tmp/wordpress/* "$WP_PATH"
     rm -rf /tmp/wordpress
 
-    WP_SALTS=$(wget -q0- https://api.wordpress.org/secret-key/1.1/salt/)
+    WP_SALTS=$(curl -fsSL https://api.wordpress.org/secret-key/1.1/salt/)
 
     cat > "$WP_PATH/wp-config.php" << EOF
 <?php
@@ -553,8 +558,6 @@ echo "Starting PHP-FPM..."
 exec php-fpm8.2 -F
 '
 
-La partie MariaDB n'a pas encore ete testee, je ne sais donc pas si ca fonctionne correctement.
-La partie Wordpress n'a pas ete testee non plus.
 Le fichier docker-compose.yml est ecrit :
 '
 services:
@@ -642,4 +645,4 @@ networks:
   inception:
     driver: bridge
 '
-Que faire a present ?
+Dans l'immediat, y a-t-il une erreur critique dans ma production, ou puis-je commencer a tester etape par etape (et si oui, comment) ?
