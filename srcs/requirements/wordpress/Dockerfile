@@ -9,13 +9,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   php8.2-mbstring \
   php8.2-xml \
   php8.2-zip \
+  util-linux \
   curl \
   ca-certificates \
   tar \
   && rm -rf /var/lib/apt/lists/*
 
-RUN curl -O https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar
-RUN chmod +x wp-cli.phar && mv wp-cli.phar /usr/local/bin/wp
+RUN curl -fsSL https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar \
+  -o /usr/local/bin/wp \
+  && chmod +x /usr/local/bin/wp
 
 RUN mkdir -p /var/www/html /run/php
 
