@@ -25,13 +25,23 @@ MYSQL_PASSWORD=$(cat /run/secrets/db_password)
 
 # Restrict SQL identifiers and password characters.
 # Passwords must use only the characters listed below.
-case "$MYSQL_DATABASE:$MYSQL_USER" in
-    *[!a-zA-Z0-9_:]*|:*|*:)
-        echo "ERROR: Invalid database or user name." >&2
+# Validate database name
+case "$MYSQL_DATABASE" in
+    ""|*[!a-zA-Z0-9_]*)
+        echo "ERROR: Invalid database name." >&2
         exit 1
         ;;
 esac
 
+# Validate database user
+case "$MYSQL_USER" in
+    ""|*[!a-zA-Z0-9_]*)
+        echo "ERROR: Invalid database user." >&2
+        exit 1
+        ;;
+esac
+
+# Validate password
 case "$MYSQL_ROOT_PASSWORD$MYSQL_PASSWORD" in
     *[!a-zA-Z0-9_@%+=.,:-]*)
         echo "ERROR: Password contains unsupported characters." >&2
@@ -81,7 +91,8 @@ if [ ! -f "$MARKER" ]; then
     READY=0
     ATTEMPT=0
     while [ "$ATTEMPT" -lt 30 ]; do
-        if mariadb-admin --socket="$SOCKET" -uroot ping --silent >/dev/null 2>&1; then
+        if mariadb-admin --socket="$SOCKET" -uroot \
+            --password="$MYSQL_ROOT_PASSWORD" ping --silent >/dev/null 2>&1; then
             READY=1
             break
         fi
@@ -93,15 +104,36 @@ if [ ! -f "$MARKER" ]; then
         exit 1
     fi
 
+    # Detect root authentication method
+    if mariadb --socket="$SOCKET" -uroot \
+        -e "SELECT 1" >/dev/null 2>&1; then
+        ROOT_AUTH=""
+    else
+        ROOT_AUTH="password"
+    fi
+
     # Configure the database and its application user
-    mariadb --socket="$SOCKET" -uroot <<SQL
+        # Configure the database and its application user
+    if [ "$ROOT_AUTH" = "password" ]; then
+        mariadb --socket="$SOCKET" -uroot \
+            --password="$MYSQL_ROOT_PASSWORD" <<SQL
 ALTER USER 'root'@'localhost' IDENTIFIED BY '${MYSQL_ROOT_PASSWORD}';
-CREATE DATABASE IF NOT EXISTS `${MYSQL_DATABASE}`;
+CREATE DATABASE IF NOT EXISTS \`${MYSQL_DATABASE}\`;
 CREATE USER IF NOT EXISTS '${MYSQL_USER}'@'%' IDENTIFIED BY '${MYSQL_PASSWORD}';
 ALTER USER '${MYSQL_USER}'@'%' IDENTIFIED BY '${MYSQL_PASSWORD}';
-GRANT ALL PRIVILEGES ON `${MYSQL_DATABASE}`.* TO '${MYSQL_USER}'@'%';
+GRANT ALL PRIVILEGES ON \`${MYSQL_DATABASE}\`.* TO '${MYSQL_USER}'@'%';
 FLUSH PRIVILEGES;
 SQL
+    else
+        mariadb --socket="$SOCKET" -uroot <<SQL
+ALTER USER 'root'@'localhost' IDENTIFIED BY '${MYSQL_ROOT_PASSWORD}';
+CREATE DATABASE IF NOT EXISTS \`${MYSQL_DATABASE}\`;
+CREATE USER IF NOT EXISTS '${MYSQL_USER}'@'%' IDENTIFIED BY '${MYSQL_PASSWORD}';
+ALTER USER '${MYSQL_USER}'@'%' IDENTIFIED BY '${MYSQL_PASSWORD}';
+GRANT ALL PRIVILEGES ON \`${MYSQL_DATABASE}\`.* TO '${MYSQL_USER}'@'%';
+FLUSH PRIVILEGES;
+SQL
+    fi
 
     # Stop the temporary server and wait for its termination
     kill -TERM "$TEMP_PID"

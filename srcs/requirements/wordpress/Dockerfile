@@ -19,6 +19,8 @@ RUN curl -fsSL https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-
   -o /usr/local/bin/wp \
   && chmod +x /usr/local/bin/wp
 
+RUN mkdir -p /var/www/.wp-cli/cache && chown -R www-data:www-data /var/www/.wp-cli
+
 RUN mkdir -p /var/www/html /run/php
 
 COPY conf/www.conf /etc/php/8.2/fpm/pool.d/www.conf

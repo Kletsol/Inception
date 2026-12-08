@@ -23,7 +23,7 @@ WP_USER_PASSWORD=$(cat /run/secrets/wp_user_password)
 ADMIN_LOWER=$(printf '%s' "$WP_ADMIN_USER" | tr '[:upper:]' '[:lower:]')
 
 case "$ADMIN_LOWER" in (*admin*)
-    echo "ERROR: Adminisrtator username cannot contain 'admin'." >&2
+    echo "ERROR: Administrator username cannot contain 'admin'." >&2
     exit 1
     ;;
 esac
@@ -48,7 +48,7 @@ mkdir -p "$WP_PATH"
 chown -R www-data:www-data "$WP_PATH"
 
 # Dowload Wordpress if it's not already done
-if [ ! -f "$WP_PATH/wp-includes/version.php"]; then
+if [ ! -f "$WP_PATH/wp-includes/version.php" ]; then
     echo "Downloading Wordpress..."
 
     runuser -u www-data -- /usr/local/bin/wp core download \
@@ -69,12 +69,12 @@ if [ ! -f "$WP_PATH/wp-config.php" ]; then
 fi
 
 # Wait for MariaDB to be available
-echo "Waiting for MariaDB"
+echo "Waiting for MariaDB..."
 
 READY=0
 ATTEMPT=0
 
-while [ "$ATTEMPT" -lt 30 ];
+while [ "$ATTEMPT" -lt 30 ]; do
     if runuser -u www-data -- /usr/local/bin/wp db query \
         "SELECT 1" \
         --path="$WP_PATH" \
@@ -82,12 +82,13 @@ while [ "$ATTEMPT" -lt 30 ];
         READY=1
         break
     fi
+
     ATTEMPT=$((ATTEMPT + 1))
     sleep 2
 done
 
-if [ "$READY" -ne 1]; then
-    echo "MariaDB is not ready'." >&2
+if [ "$READY" -ne 1 ]; then
+    echo "ERROR: MariaDB is not ready." >&2
     exit 1
 fi
 
